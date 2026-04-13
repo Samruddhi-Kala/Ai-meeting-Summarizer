@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Meeting Summarizer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-dot"></span>
+        AI Meeting Summarizer
+      </div>
+      <span class="badge">Powered by Claude AI</span>
+    </div>
+  </header>
+
+  <!-- ── Main container ─────────────────────────────────────────────────── -->
+  <main>
+
+    <!-- INPUT SECTION (shown first) -->
+    <section id="inputSection">
+
+      <div class="section-title">
+        <h1>Analyze your meeting</h1>
+        <p>Paste a transcript, upload a file, or upload an audio recording</p>
+      </div>
+
+      <!-- Mode selector tabs -->
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="paste" onclick="setMode('paste')">
+          📝 Paste Transcript
+        </button>
+        <button class="mode-tab" data-mode="file" onclick="setMode('file')">
+          📁 Upload File
+        </button>
+        <button class="mode-tab" data-mode="audio" onclick="setMode('audio')">
+          🎙️ Upload Audio
+        </button>
+      </div>
+
+      <!-- ── MODE 1: Paste transcript ──────────────────────────────────── -->
+      <div id="modePaste" class="mode-panel active">
+        <div class="textarea-wrapper">
+          <textarea
+            id="transcriptInput"
+            placeholder="Paste your meeting transcript here...
+
+Example:
+John: Let's start Q3 planning. Sarah, walk us through the numbers.
+Sarah: July was strong at $1.2M but August dipped to $980K due to churn.
+John: We need to fix retention. Mark, can you lead that initiative?
+Mark: Yes, I'll have a plan ready by end of September."
+            oninput="onTranscriptInput()"
+          ></textarea>
+          <div class="textarea-footer">
+            <span id="charCount">0 characters</span>
+            <button class="link-btn" onclick="loadSample()">Load sample transcript</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── MODE 2: Upload text file ───────────────────────────────────── -->
+      <div id="modeFile" class="mode-panel">
+        <div
+          class="drop-zone"
+          id="fileDropZone"
+          onclick="document.getElementById('fileInput').click()"
+          ondragover="handleDragOver(event, 'fileDropZone')"
+          ondragleave="handleDragLeave('fileDropZone')"
+          ondrop="handleFileDrop(event)"
+        >
+          <div class="drop-icon">📄</div>
+          <p><strong>Click to upload</strong> or drag and drop</p>
+          <p class="drop-sub">Supports .txt files</p>
+          <input type="file" id="fileInput" accept=".txt" style="display:none" onchange="handleFileSelect(this)" />
+          <div class="file-pill" id="filePill" style="display:none">
+            📎 <span id="fileName"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── MODE 3: Upload audio ───────────────────────────────────────── -->
+      <div id="modeAudio" class="mode-panel">
+        <div
+          class="drop-zone"
+          id="audioDropZone"
+          onclick="document.getElementById('audioInput').click()"
+          ondragover="handleDragOver(event, 'audioDropZone')"
+          ondragleave="handleDragLeave('audioDropZone')"
+          ondrop="handleAudioDrop(event)"
+        >
+          <div class="drop-icon">🎵</div>
+          <p><strong>Click to upload audio</strong> or drag and drop</p>
+          <p class="drop-sub">Supports .mp3 · .wav · .m4a · .ogg (max 25MB)</p>
+          <input type="file" id="audioInput" accept=".mp3,.wav,.m4a,.ogg,.webm,audio/*" style="display:none" onchange="handleAudioSelect(this)" />
+          <div class="file-pill" id="audioPill" style="display:none">
+            🎧 <span id="audioName"></span>
+          </div>
+        </div>
+
+        <!-- Transcribe button — shown after audio is selected -->
+        <div id="transcribeSection" style="display:none">
+          <div class="transcribe-bar">
+            <div class="transcribe-info">
+              <span id="transcribeStatus">Audio ready — click to transcribe</span>
+            </div>
+            <button class="transcribe-btn" id="transcribeBtn" onclick="transcribeAudio()">
+              Transcribe Audio →
+            </button>
+          </div>
+          <!-- Shows live transcript preview after transcription -->
+          <div id="transcriptPreview" style="display:none">
+            <p class="preview-label">Transcript extracted:</p>
+            <div class="preview-box" id="previewText"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error message box -->
+      <div class="error-box" id="errorBox" style="display:none"></div>
+
+      <!-- Main analyze button -->
+      <button class="analyze-btn" id="analyzeBtn" onclick="runAnalysis()" disabled>
+        Analyze Meeting →
+      </button>
+
+    </section>
+
+
+    <!-- LOADING SECTION (shown while AI is working) -->
+    <section id="loadingSection" style="display:none">
+      <div class="loading-card">
+        <div class="spinner"></div>
+        <h2>Analyzing your meeting...</h2>
+        <div class="loading-steps">
+          <div class="load-step" id="step0">Reading transcript</div>
+          <div class="load-step" id="step1">Generating summary</div>
+          <div class="load-step" id="step2">Extracting key decisions</div>
+          <div class="load-step" id="step3">Assigning action items</div>
+          <div class="load-step" id="step4">Drafting follow-up email</div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- RESULTS SECTION (shown after analysis) -->
+    <section id="resultsSection" style="display:none">
+
+      <!-- Stats row -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-value" id="statDecisions">0</div>
+          <div class="stat-label">Decisions made</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statActions">0</div>
+          <div class="stat-label">Action items</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statTime">—</div>
+          <div class="stat-label">Reading time saved</div>
+        </div>
+      </div>
+
+      <!-- Result tabs -->
+      <div class="result-tabs">
+        <button class="result-tab active" onclick="showTab('summary', this)">Summary</button>
+        <button class="result-tab" onclick="showTab('decisions', this)">Decisions</button>
+        <button class="result-tab" onclick="showTab('actions', this)">Action Items</button>
+        <button class="result-tab" onclick="showTab('email', this)">Follow-up Email</button>
+      </div>
+
+      <!-- Tab panels -->
+      <div id="tabSummary" class="tab-panel active">
+        <div class="result-card">
+          <h3 class="card-label">Meeting Summary</h3>
+          <p id="summaryText" class="summary-body"></p>
+        </div>
+      </div>
+
+      <div id="tabDecisions" class="tab-panel">
+        <div class="result-card">
+          <h3 class="card-label">Key Decisions</h3>
+          <ul id="decisionsList" class="decisions-list"></ul>
+        </div>
+      </div>
+
+      <div id="tabActions" class="tab-panel">
+        <div class="result-card">
+          <h3 class="card-label">Action Items</h3>
+          <div id="actionsList" class="actions-list"></div>
+        </div>
+      </div>
+
+      <div id="tabEmail" class="tab-panel">
+        <div class="result-card">
+          <h3 class="card-label">Follow-up Email</h3>
+          <pre id="emailText" class="email-body"></pre>
+          <button class="copy-btn" onclick="copyEmail()">Copy Email</button>
+        </div>
+      </div>
+
+      <!-- Reset button -->
+      <button class="reset-btn" onclick="resetApp()">← Analyze Another Meeting</button>
+
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
